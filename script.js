@@ -6,42 +6,118 @@ const selectedColorSpan = document.getElementById('selectedColor');
 const resetBtn = document.getElementById('resetBtn');
 const downloadBtn = document.getElementById('downloadBtn');
 const presetColors = document.querySelectorAll('.preset-color');
+const imageList = document.getElementById('imageList');
+
+// Danh sách ảnh
+const images = [
+    { src: 'image.png', name: 'Hình 1' },
+    { src: 'image copy.png', name: 'Hình 2' },
+    { src: 'image copy 2.png', name: 'Hình 3' }
+];
 
 // Biến lưu trữ
 let currentColor = '#ff6b9d';
 let originalImage = null;
 let imageData = null;
+let currentImageSrc = images[0].src;
+let currentImageIndex = 0;
 
-// Load hình ảnh
-const img = new Image();
-img.onload = function() {
-    // Thiết lập kích thước canvas
-    const maxWidth = 800;
-    const maxHeight = 800;
-    let width = img.width;
-    let height = img.height;
-    
-    // Tính toán kích thước phù hợp
-    if (width > maxWidth) {
-        height = (height * maxWidth) / width;
-        width = maxWidth;
+// Hàm cập nhật active state của thumbnail
+function updateActiveThumbnail(index) {
+    document.querySelectorAll('.image-item').forEach((el, idx) => {
+        if (idx === index) {
+            el.classList.add('active');
+        } else {
+            el.classList.remove('active');
+        }
+    });
+}
+
+// Hàm load hình ảnh lên canvas
+function loadImage(imageSrc, imageIndex) {
+    const img = new Image();
+    img.onload = function() {
+        // Thiết lập kích thước canvas
+        const maxWidth = 800;
+        const maxHeight = 800;
+        let width = img.width;
+        let height = img.height;
+        
+        // Tính toán kích thước phù hợp
+        if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+        }
+        if (height > maxHeight) {
+            width = (width * maxHeight) / height;
+            height = maxHeight;
+        }
+        
+        canvas.width = width;
+        canvas.height = height;
+        
+        // Vẽ hình ảnh lên canvas
+        ctx.drawImage(img, 0, 0, width, height);
+        
+        // Lưu hình ảnh gốc
+        originalImage = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        
+        // Cập nhật active state nếu có index
+        if (imageIndex !== undefined) {
+            updateActiveThumbnail(imageIndex);
+        }
+    };
+    img.onerror = function() {
+        console.error('Không thể tải hình ảnh:', imageSrc);
+        alert('Không thể tải hình ảnh: ' + imageSrc);
+    };
+    img.src = imageSrc;
+}
+
+// Hàm tạo thumbnail cho danh sách ảnh
+function createImageThumbnail(image, index) {
+    const item = document.createElement('div');
+    item.className = 'image-item';
+    if (index === currentImageIndex) {
+        item.classList.add('active');
     }
-    if (height > maxHeight) {
-        width = (width * maxHeight) / height;
-        height = maxHeight;
-    }
     
-    canvas.width = width;
-    canvas.height = height;
+    const img = document.createElement('img');
+    img.src = image.src;
+    img.alt = image.name;
+    img.onerror = function() {
+        this.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="120" height="120"%3E%3Crect fill="%23ddd" width="120" height="120"/%3E%3Ctext x="50%25" y="50%25" text-anchor="middle" dy=".3em" fill="%23999" font-family="Arial"%3ELỗi%3C/text%3E%3C/svg%3E';
+    };
     
-    // Vẽ hình ảnh lên canvas
-    ctx.drawImage(img, 0, 0, width, height);
+    const label = document.createElement('div');
+    label.className = 'image-label';
+    label.textContent = image.name;
     
-    // Lưu hình ảnh gốc
-    originalImage = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-};
-img.src = 'image.png';
+    item.appendChild(img);
+    item.appendChild(label);
+    
+    item.addEventListener('click', function() {
+        // Cập nhật index và load ảnh mới
+        currentImageSrc = image.src;
+        currentImageIndex = index;
+        loadImage(image.src, index);
+    });
+    
+    return item;
+}
+
+// Khởi tạo danh sách ảnh
+function initImageList() {
+    images.forEach((image, index) => {
+        const thumbnail = createImageThumbnail(image, index);
+        imageList.appendChild(thumbnail);
+    });
+}
+
+// Khởi tạo danh sách ảnh và load ảnh đầu tiên
+initImageList();
+loadImage(currentImageSrc, currentImageIndex);
 
 // Cập nhật màu được chọn
 function updateColor(color) {
@@ -206,7 +282,8 @@ resetBtn.addEventListener('click', function() {
 // Tải xuống hình ảnh
 downloadBtn.addEventListener('click', function() {
     const link = document.createElement('a');
-    link.download = 'colored-image.png';
+    const imageName = images[currentImageIndex].name.replace(/\s+/g, '-').toLowerCase();
+    link.download = `colored-${imageName}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
 });
